@@ -11,9 +11,9 @@ phases:
   pre_build:
     commands:
       - echo Logging in to Docker Hub
-      - DOCKERHUB_USER=$(aws secretsmanager get-secret-value --secret-id dockerhub-credentials --query SecretString --output text | jq -r .username)
-      - DOCKERHUB_PASS=$(aws secretsmanager get-secret-value --secret-id dockerhub-credentials --query SecretString --output text | jq -r .password)
-      - echo $DOCKERHUB_PASS | docker login -u $DOCKERHUB_USER --password-stdin
+      - DOCKERHUB_USER=$(aws secretsmanager get-secret-value --region ap-south-1 --secret-id dockerhubcreds --query SecretString --output text | jq -r .username)
+      - DOCKERHUB_PASS=$(aws secretsmanager get-secret-value --region ap-south-1 --secret-id dockerhubcreds --query SecretString --output text | jq -r .password)
+      - echo "$DOCKERHUB_PASS" | docker login --username "$DOCKERHUB_USER" --password-stdin
       - IMAGE_TAG=build-$(echo $CODEBUILD_BUILD_ID | awk -F ":" '{print $2}')
 
   build:
