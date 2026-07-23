@@ -1,0 +1,35 @@
+version: 0.2
+
+phases:
+  install:
+    commands:
+      - echo Installing kubectl
+      - curl -LO "https://dl.k8s.io/release/v1.30.0/bin/linux/amd64/kubectl"
+      - chmod +x kubectl
+      - mv kubectl /usr/local/bin/kubectl
+
+  pre_build:
+    commands:
+      - echo Logging in to Docker Hub
+      - DOCKERHUB_USER=$(aws secretsmanager get-secret-value --secret-id dockerhub-credentials --query SecretString --output text | jq -r .username)
+      - DOCKERHUB_PASS=$(aws secretsmanager get-secret-value --secret-id dockerhub-credentials --query SecretString --output text | jq -r .password)
+      - echo $DOCKERHUB_PASS | docker login -u $DOCKERHUB_USER --password-stdin
+      - IMAGE_TAG=build-$(echo $CODEBUILD_BUILD_ID | awk -F ":" '{print $2}')
+
+  build:
+    commands:
+      - echo Building Docker image
+      - docker build -t $DOCKERHUB_USER/brain-tasks-practice:$IMAGE_TAG .
+      - docker tag $DOCKERHUB_USER/brain-tasks-practice:$IMAGE_TAG $DOCKERHUB_USER/brain-tasks-practice:latest
+
+  post_build:
+    commands:
+      - echo Pushing image to Docker Hub
+      - docker push $DOCKERHUB_USER/brain-tasks-practice:$IMAGE_TAG
+      - docker push $DOCKERHUB_USER/brain-tasks-practice:latest
+      - echo Updating kubeconfig
+      - aws eks update-kubeconfig --region ap-south-1 --name brain-tasks-cluster
+      - echo Deploying to EKS
+      - sed -i "s|olivejoseph1/brain-tasks-practice:v1|$DOCKERHUB_USER/brain-tasks-practice:$IMAGE_TAG|g" deployment.yaml
+      - kubectl apply -f deployment.yaml
+      - kubectl apply -f service.yaml
